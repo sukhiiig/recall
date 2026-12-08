@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recall</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,75..100,400..800&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f5f0; color: #222a27; font: 16px/1.5 'DM Sans', system-ui, sans-serif; }
+    nav { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; gap: 16px; padding: 28px 5%; }
+    a { color: #204e40; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .logo { font: 800 32px/1 'Manrope', sans-serif; letter-spacing: -2px; margin-right: auto; color: #222a27; }
+    .icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: transparent; }
+    .icon svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    #menu { position: absolute; right: 5%; top: 80px; min-width: 180px; padding: 12px; border: 1px solid #d9ded8; border-radius: 12px; background: #fcfbf7; box-shadow: 0 8px 30px #222a2710; }
+    #menu a, #menu button { display: block; padding: 10px 12px; width: 100%; text-align: left; background: transparent; }
+    main { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 100px 4% 70px; text-align: center; }
+    .clock-area { width: 100%; animation: enter .8s ease-out both; }
+    .time {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.5vw, 24px);
+      white-space: nowrap;
+      padding: clamp(40px, 7vw, 110px) 0;
+    }
+    #clock {
+      display: inline-block;
+      font-family: 'Roboto Flex', 'Arial', sans-serif;
+      font-size: clamp(30px, 13vw, 220px);
+      font-weight: 650;
+      font-variation-settings: 'wdth' 80;
+      font-optical-sizing: auto;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.025em;
+      line-height: 1;
+      transform: scaleY(1.85);
+    }
+    #period { font: 600 clamp(12px, 2vw, 32px)/1 'Manrope', sans-serif; color: #52625a; align-self: flex-end; }
+    #date { margin-top: 22px; color: #52625a; font-size: clamp(16px, 2vw, 23px); letter-spacing: .02em; }
+    .memory-search { display:flex; gap:8px; max-width:460px; margin:32px auto 0; }
+    .memory-search input { min-width:0; flex:1; border:1px solid #d9ded8; border-radius:9px; padding:10px 14px; background:transparent; color:inherit; font:inherit; }
+    .memory-search button { background:transparent; border:1px solid #d9ded8; }
+    @media(max-width:600px) { #clock {font-size:12.5vw;} .time {gap:8px;} }
+    dialog { width: min(450px, 92vw); padding: 28px; border: 1px solid #d9ded8; border-radius: 16px; background: #f6f5f0; color: inherit; text-align: center; }
+    dialog[open] { animation: enter .25s ease-out both; }
+    dialog::backdrop { background: #222a2740; }
+    .heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    h1 { font-size: 23px; margin: 0; }
+    #timer {
+      font: 650 88px/1 'Roboto Flex', Arial, sans-serif;
+      font-variation-settings: 'wdth' 80;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.025em;
+      transform: scaleY(1.4);
+      margin: 50px 0;
+    }
+    .controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+    button { font: inherit; cursor: pointer; color: #204e40; background: #e5ece6; border: 0; padding: 9px 16px; border-radius: 8px; transition: background .2s, transform .2s; }
+    button:hover { transform: translateY(-2px); }
+    button.primary, button[aria-pressed="true"] { color: white; background: #204e40; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #74a88e; outline-offset: 3px; }
+    #message { color: #52625a; min-height: 24px; font-size: 14px; }
+    @keyframes enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <nav>
+    <a class="logo" href="/" aria-current="page">recall.</a>
+    <button class="icon" id="timerButton" title="Pomodoro" aria-label="Open Pomodoro timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3M18 5l2 2"/></svg></button>
+    <button class="icon" id="menuButton" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div id="menu" hidden><a href="/memory">Memory</a><a href="/places">Places</a><a href="/markets">Markets</a><a href="/connections">Connections</a><button id="menuFocus">Pomodoro</button></div>
+  </nav>
+  <main>
+    <div class="clock-area">
+      <div class="time"><span id="clock" aria-label="Local time">--:--:--</span><span id="period"></span></div>
+      <div id="date"></div>
+      <form class="memory-search" action="/memory" method="get">
+        <input name="q" aria-label="Search memory" placeholder="Search memory" maxlength="500" required>
+        <button type="submit">Search</button>
+      </form>
+    </div>
+  </main>
+  <dialog id="focusPanel" aria-labelledby="focusTitle">
+    <div class="heading"><h1 id="focusTitle">Pomodoro</h1><button class="icon" id="closeFocus" aria-label="Close timer">✕</button></div>
+    <div class="controls" aria-label="Timer mode">
+      <button id="focus" aria-pressed="true">25 min</button>
+      <button id="short" aria-pressed="false">5 min</button>
+      <button id="long" aria-pressed="false">15 min</button>
+    </div>
+    <div id="timer" role="timer">25:00</div>
+    <div class="controls"><button id="start" class="primary">Start</button><button id="reset">Reset</button></div>
+    <p id="message" role="status"></p>
+  </dialog>
+  <script>
+    const clock = document.getElementById('clock');
+    const date = document.getElementById('date');
+    const timer = document.getElementById('timer');
+    const start = document.getElementById('start');
+    const message = document.getElementById('message');
+    const minutes = {focus: 25, short: 5, long: 15};
+    let mode = 'focus';
+    let remaining = minutes[mode] * 60;
+    let deadline = null;
+
+    // Save the end time, so leaving the page does not restart the timer.
+    function saveTimer() {
+      try {
+        localStorage.setItem('recall.timer', JSON.stringify({mode, remaining, deadline}));
+      } catch (error) { /* Timer still works without browser storage. */ }
+    }
+
+    function loadTimer() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('recall.timer'));
+        if (saved && Object.hasOwn(minutes, saved.mode) &&
+            Number.isFinite(saved.remaining) && saved.remaining >= 0 &&
+            saved.remaining <= minutes[saved.mode] * 60 &&
+            (saved.deadline === null || Number.isFinite(saved.deadline))) {
+          mode = saved.mode;
+          remaining = saved.remaining;
+          deadline = saved.deadline;
+        }
+      } catch (error) { /* Start a new timer if saved data is unavailable. */ }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true}).formatToParts(now);
+      clock.textContent = parts.filter(part => part.type !== 'dayPeriod').map(part => part.value).join('').trim();
+      document.getElementById('period').textContent = parts.find(part => part.type === 'dayPeriod').value;
+      date.textContent = now.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
+    }
+
+    function updateTimer() {
+      if (deadline !== null) {
+        remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (remaining === 0) {
+          deadline = null;
+          message.textContent = mode === 'focus' ? 'Focus session complete.' : 'Break complete.';
+          saveTimer();
+        }
+      }
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(remaining % 60).padStart(2, '0');
+      timer.textContent = mins + ':' + secs;
+      start.textContent = deadline !== null ? 'Pause' : 'Start';
+      for (const name of Object.keys(minutes)) {
+        document.getElementById(name).setAttribute('aria-pressed', String(name === mode));
+      }
+    }
+
+    function chooseMode(name) {
+      mode = name;
+      remaining = minutes[mode] * 60;
+      deadline = null;
+      message.textContent = '';
+      saveTimer();
+      updateTimer();
+    }
+
+    for (const name of Object.keys(minutes)) {
+      document.getElementById(name).addEventListener('click', () => chooseMode(name));
+    }
+    start.addEventListener('click', () => {
+      updateTimer();
+      if (deadline !== null) {
+        deadline = null;
+      } else {
+        if (remaining === 0) remaining = minutes[mode] * 60;
+        deadline = Date.now() + remaining * 1000;
+        message.textContent = '';
+      }
+      saveTimer();
+      updateTimer();
+    });
+    document.getElementById('reset').addEventListener('click', () => chooseMode(mode));
+    const menu = document.getElementById('menu');
+    const menuButton = document.getElementById('menuButton');
+    const focusPanel = document.getElementById('focusPanel');
+    menuButton.onclick = () => {
+      menu.hidden = !menu.hidden;
+      menuButton.setAttribute('aria-expanded', String(!menu.hidden));
+    };
+    function openFocus() {
+      menu.hidden = true;
+      menuButton.setAttribute('aria-expanded', 'false');
+      focusPanel.showModal();
+    }
+    document.getElementById('timerButton').onclick = openFocus;
+    document.getElementById('menuFocus').onclick = openFocus;
+    document.getElementById('closeFocus').onclick = () => focusPanel.close();
+    loadTimer();
+    updateClock();
+    updateTimer();
+    setInterval(() => { updateClock(); updateTimer(); }, 250);
+  </script>
+</body>
+</html>

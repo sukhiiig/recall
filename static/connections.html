@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections · Recall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f5f0; color: #222a27; font: 16px/1.5 'DM Sans', sans-serif; }
+main { max-width: 850px; margin: auto; padding: 40px 20px; }
+nav { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; border-bottom: 1px solid #d9ded8; padding-bottom: 14px; }
+a { color: #204e40; }
+.logo { margin-right: auto; font: 800 26px 'Manrope', sans-serif; letter-spacing: -1px; text-decoration: none; color: #222a27; }
+h1 { font-size: 38px; letter-spacing: -1.5px; }
+h2 { font-size: 19px; }
+section { background: white; border: 1px solid #d9ded8; padding: 22px; border-radius: 14px; margin: 20px 0; }
+.row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e1e6e0; padding: 12px 0; }
+small, #status { color: #52625a; }
+label { display: block; margin: 15px 0 6px; }
+input, select, button { font: inherit; padding: 9px; max-width: 100%; }
+button { border: 0; border-radius: 8px; background: #204e40; color: white; cursor: pointer; margin-top: 15px; }
+button:disabled { opacity: .5; }
+</style>
+</head>
+<body><main>
+<nav><a class="logo" href="/">recall.</a><a href="/memory">Memory</a><a href="/places">Places</a><a href="/markets">Markets</a><a href="/connections" aria-current="page">Connections</a></nav>
+<h1>Connections</h1>
+<section>
+<h2>Import conversations</h2>
+<form id="importForm">
+<label for="provider">Source</label>
+<select id="provider"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select>
+<label for="history">Conversation JSON</label>
+<input id="history" type="file" accept=".json,application/json" required>
+<div><small>Extract the conversations JSON from your account export. Text only, up to 25 MB per file. Use only on your private local app.</small></div>
+<button id="submit">Import</button>
+</form>
+<p id="status" role="status"></p>
+<a href="/memory">Search memories</a>
+</section>
+<section><h2>API keys</h2>
+<div id="keys"></div>
+<p><small>Configure keys in your local <code>.env</code> file and restart Recall. A configured key does not mean an account is connected. AI model calls and Pinterest sync are not implemented.</small></p>
+</section>
+<section><h2>Other sources</h2><div class="row"><a href="/places">Beli / restaurant data</a><small>Manual import</small></div><div class="row"><a href="/markets">TradingView</a><small>Widgets and journal</small></div><div class="row">Gemini history<small>Importer not implemented</small></div></section>
+</main>
+<script>
+const status = document.getElementById('status');
+const submit = document.getElementById('submit');
+async function showKeys() {
+    try {
+        const response = await fetch('/api/connections');
+        if (!response.ok) throw Error('Could not load settings.');
+        const settings = await response.json();
+        for (const [name, configured] of Object.entries(settings.configured)) {
+            const row = document.createElement('div');
+            row.className = 'row';
+            const label = document.createElement('span');
+            label.textContent = name;
+            const value = document.createElement('small');
+            value.textContent = configured ? 'Key configured' : 'Not configured';
+            row.append(label, value);
+            document.getElementById('keys').append(row);
+        }
+        if (settings.demo) { submit.disabled = true; status.textContent = 'Imports are disabled in the public demo.'; }
+    } catch (error) { status.textContent = error.message; }
+}
+document.getElementById('importForm').onsubmit = async event => {
+    event.preventDefault();
+    const file = document.getElementById('history').files[0];
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) { status.textContent = 'File is larger than 25 MB.'; return; }
+    const provider = document.getElementById('provider').value;
+    submit.disabled = true;
+    status.textContent = 'Importing…';
+    try {
+        const response = await fetch('/api/connections/import/' + provider, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: file});
+        const result = await response.json();
+        if (!response.ok) throw Error(result.detail || 'Import failed.');
+        status.textContent = `${result.added} memories imported. ${result.skipped} duplicates skipped.`;
+    } catch (error) { status.textContent = error.message; }
+    finally { submit.disabled = false; }
+};
+showKeys();
+</script>
+</body></html>

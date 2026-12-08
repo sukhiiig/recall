@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recall · Places</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#222a27;font:15px/1.5 'DM Sans',system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:22px}nav{display:flex;gap:22px;align-items:center;border-bottom:1px solid #d9ded8;padding-bottom:14px}nav strong{font-size:26px;letter-spacing:-1px;margin-right:auto}a{color:#204e40}h1{font-size:32px;letter-spacing:-1.5px;margin:24px 0 12px}h2{font-size:17px;margin:0 0 12px}.controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:14px}label{display:block;font-size:12px;color:#52625a}select,input,button{font:inherit;border-radius:7px;border:1px solid #bfcac2;padding:9px;background:white;color:inherit}button{cursor:pointer}.primary{background:#204e40;color:white;border-color:#204e40}.layout{display:grid;grid-template-columns:minmax(290px,1fr) 1.6fr;gap:16px}.panel{background:white;border:1px solid #d9ded8;border-radius:12px;padding:16px}.place{border-top:1px solid #e1e6e0;padding:13px 0}.place p{margin:4px 0}.meta{font-size:13px;color:#52625a}.place button{margin-top:8px;font-size:13px}.name{font-weight:650}.score{float:right;color:#204e40;font-weight:650}#map{height:580px;border:1px solid #d9ded8;border-radius:12px;background:#e5ece6}.legend{display:flex;gap:16px;font-size:13px;margin:8px 0}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.blue{background:#64748b}.green{background:#28704d}details{margin:14px 0}summary{cursor:pointer}#status{color:#52625a}button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #28704d}@media(max-width:760px){.layout{display:flex;flex-direction:column-reverse}#map{height:360px}}
+</style></head><body><main><nav style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;border-bottom:1px solid #d9ded8;padding-bottom:14px"><a href="/" style="font-size:26px;font-weight:700;letter-spacing:-1px;margin-right:auto;text-decoration:none;color:#222a27">recall.</a><a href="/memory">Memory</a><a href="/places" aria-current="page">Places</a><a href="/markets">Markets</a><a href="/connections">Connections</a></nav>
+<h1>Places</h1><div class="controls"><div><label for="city">City</label><select id="city"></select></div><div><label for="diet">Dietary filter</label><select id="diet"><option value="">Any</option><option value="vegetarian">Vegetarian options</option><option value="vegan">Vegan options</option><option value="no-beef">No beef options</option></select></div><button id="reset" type="button">Reset demo</button></div>
+<div class="meta" id="dataset">Sample data (fictional)</div>
+<section class="panel" style="margin:14px 0">
+<h2>Near a destination</h2>
+<div class="controls"><div><label for="address">Address</label><input id="address" placeholder="Enter an address"></div><button id="geocode">Find address</button><select id="addressResults" aria-label="Matching addresses" hidden></select></div>
+<div class="controls"><div><label for="lat">Latitude</label><input id="lat" type="number" step="any" value="37.775"></div><div><label for="lng">Longitude</label><input id="lng" type="number" step="any" value="-122.417"></div><div><label for="radius">Within</label><select id="radius"><option value="1">1 mile</option><option value="2" selected>2 miles</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select></div><button id="nearby" class="primary">Find nearby</button><button id="cityMode">Browse city</button></div>
+<div class="meta">Click the map to set a destination.</div><div id="destinationStatus" role="status" class="meta"></div></section>
+<details><summary>Import place data (JSON)</summary><p class="meta">Use the sample format; include coordinates, ratings, favorite dishes and tags. Data stays in this browser and is sent to the app server when ranking. Do not import private data on a public demo.</p><input id="upload" type="file" accept=".json,application/json"><button id="download" type="button">Sample JSON</button></details>
+<div id="status" role="status"></div><div class="layout"><div class="panel"><h2 id="suggestionTitle">Try next</h2><div id="suggestions"></div><section id="savedSection" hidden><h2 style="margin-top:22px">Want to go</h2><div id="savedPlaces"></div></section><h2 id="historyTitle" style="margin-top:22px">Visited</h2><div id="history"></div></div><div><div id="map" aria-label="Restaurant map"></div><div class="legend"><span><i class="dot green"></i>Try next</span><span><i class="dot blue"></i>Visited</span></div><p class="meta">Dietary tags are supplied data, not verified menu or allergy information.</p></div></div></main>
+<script>
+const $=id=>document.getElementById(id); let data, demo, map, markers, generation=0;
+let nearbyMode = false;
+let addressMatches = [];
+const key='recall.places.v1';
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function datasetLabel(){ $('dataset').textContent=data.fictional?'Sample data (fictional)':'Imported places'; }
+function persist(){try{localStorage.setItem(key,JSON.stringify(data));}catch(e){$('status').textContent='Browser storage unavailable.';}}
+function setCities(){const old=$('city').value;$('city').replaceChildren();for(const city of [...new Set([...data.history,...data.candidates].map(p=>p.city))].sort()){$('city').add(new Option(city,city));}if([...$('city').options].some(o=>o.value===old))$('city').value=old;else if([...$('city').options].some(o=>o.value==='San Francisco'))$('city').value='San Francisco';}
+function validPlace(p){return p&&typeof p.id==='string'&&p.id.length>0&&typeof p.name==='string'&&typeof p.city==='string'&&typeof p.cuisine==='string'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180&&Array.isArray(p.tags)&&p.tags.every(t=>typeof t==='string')&&Array.isArray(p.diets)&&p.diets.every(t=>typeof t==='string')&&(p.rating==null||(Number.isFinite(p.rating)&&p.rating>=0&&p.rating<=10));}
+function validData(d){return d&&Array.isArray(d.history)&&Array.isArray(d.candidates)&&d.history.length<=500&&d.candidates.length<=500&&d.history.every(validPlace)&&d.candidates.every(validPlace)&&new Set([...d.history,...d.candidates].map(p=>p.id)).size===d.history.length+d.candidates.length;}
+function marker(p,visited){if(!map)return null;const m=L.circleMarker([p.lat,p.lng],{radius:8,color:visited?'#64748b':'#28704d',fillOpacity:.85,weight:2}).addTo(markers);const popup=el('div');popup.append(el('strong',p.name),el('p',p.cuisine+(p.rating!=null?' · '+p.rating+'/10':'')),el('p',p.favorite||''));m.bindPopup(popup);return m;}
+function card(p,r,distance){const div=el('article',undefined,'place');const head=el('div',p.name,'name');if(r&&r.score!==0)head.append(el('span',(r.score>0?'+':'')+r.score.toFixed(2),'score'));else if(!r&&p.rating!=null)head.append(el('span',p.rating+'/10','score'));div.append(head,el('p',p.cuisine+' · '+p.city+(distance==null?'':' · '+distance.toFixed(2)+' mi'),'meta'));if(p.favorite)div.append(el('p',(r?'Dish to look for: ':'Favorite: ')+p.favorite));if(r){for(const e of r.evidence){div.append(el('p',`Matches ${e.name} (${e.rating}/10): ${e.shared.join(', ')}${e.favorite?' · '+e.favorite:''}`,'meta'));}for(const e of r.negative_evidence){div.append(el('p',`Less aligned: ${e.name} (${e.rating}/10)`,'meta'));}if(!r.evidence.length&&!r.negative_evidence.length)div.append(el('p','No matching rating history yet.','meta'));}else div.append(el('p',p.source||'Manual entry','meta'));
+const m=marker(p,!r);if(m){const b=el('button','Map');b.onclick=()=>{map.setView([p.lat,p.lng],15);m.openPopup();};div.append(b);}if(r){const b=el('button','Log visit');b.style.marginLeft='6px';b.onclick=()=>{const value=prompt('Your rating (0–10)');if(value===null||!value.trim())return;const rating=Number(value);if(!Number.isFinite(rating)||rating<0||rating>10){alert('Enter a rating from 0 to 10.');return;}const favorite=prompt('Favorite dish (optional)','');if(favorite===null)return;data.history.push({...p,rating,favorite:favorite.slice(0,300),source:data.fictional?'Manual visit (fictional demo)':'Manual visit'});data.candidates=data.candidates.filter(x=>x.id!==p.id);persist();refresh();};div.append(b);}const remember=el('button','Remember');remember.style.marginLeft='6px';remember.onclick=async()=>{try{const text=[p.name,p.city,p.cuisine,p.rating==null?'Saved restaurant':`Rating: ${p.rating}/10`,p.favorite?`Dish: ${p.favorite}`:'',p.tags.join(', ')].filter(Boolean).join(' · ');const response=await fetch('/api/memories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:text,source:data.fictional?'Places | Fictional sample':'Places | Personal restaurant list'})});if(!response.ok)throw Error('Could not save memory.');remember.textContent='Remembered';remember.disabled=true;}catch(e){$('status').textContent=e.message;}};div.append(remember);return div;}
+async function refresh(){if(nearbyMode)return refreshNearby();$('savedSection').hidden=true;$('suggestionTitle').textContent='Try next';$('historyTitle').textContent='Visited';const ticket=++generation;const city=$('city').value;if(!city){if(markers)markers.clearLayers();$('suggestions').replaceChildren();$('history').replaceChildren();return;}$('status').textContent='';try{const resp=await fetch('/api/places/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({city,diet:$('diet').value,history:data.history,candidates:data.candidates})});if(!resp.ok)throw Error('Could not rank places. Check the imported data.');const ranked=await resp.json();if(ticket!==generation)return;if(markers)markers.clearLayers();$('suggestions').replaceChildren();$('history').replaceChildren();const visited=data.history.filter(p=>p.city.toLowerCase()===city.toLowerCase());for(const r of ranked)$('suggestions').append(card(r.place,r));for(const p of visited)$('history').append(card(p,null));if(!ranked.length)$('suggestions').append(el('p','No matching candidates.','meta'));if(!visited.length)$('history').append(el('p','No visits in this city yet.','meta'));const points=[...ranked.map(r=>r.place),...visited];if(map&&points.length)map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[35,35],maxZoom:14});}catch(e){if(ticket===generation)$('status').textContent=e.message;}}
+async function init(){try{demo=await (await fetch('/api/places/demo')).json();data=structuredClone(demo);try{const saved=JSON.parse(localStorage.getItem(key));if(validData(saved)){data=saved;datasetLabel();}}catch(e){}if(window.L){map=L.map('map').setView([37.77,-122.43],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);markers=L.layerGroup().addTo(map);map.on('click',event=>setDestination(event.latlng.lat,event.latlng.lng));}else $('map').textContent='Map unavailable. Restaurant list still works.';setCities();refresh();}catch(e){$('status').textContent='Unable to load places.';}}
+$('city').onchange=()=>{nearbyMode=false;refresh();};$('diet').onchange=refresh;$('reset').onclick=()=>{data=structuredClone(demo);try{localStorage.removeItem(key);}catch(e){}$('dataset').textContent='Sample data (fictional)';setCities();refresh();};$('upload').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!validData(d))throw Error('Invalid data. Use the sample JSON format.');data=d;persist();datasetLabel();setCities();refresh();}catch(err){$('status').textContent=err.message;}e.target.value='';};$('download').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(demo,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='places-sample.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+
+function setDestination(lat,lng){
+  $('lat').value=lat.toFixed(6); $('lng').value=lng.toFixed(6);
+  nearbyMode=true; refreshNearby();
+}
+async function refreshNearby(){
+  if(!data)return;
+  const ticket=++generation;
+  const lat=Number($('lat').value), lng=Number($('lng').value), radius=Number($('radius').value);
+  if(!$('lat').value.trim()||!$('lng').value.trim()||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){$('destinationStatus').textContent='Enter valid coordinates.';return;}
+  $('destinationStatus').textContent=''; $('status').textContent='';
+  try{
+    const response=await fetch('/api/places/nearby',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat,lng,radius_miles:radius,diet:$('diet').value,history:data.history,candidates:data.candidates})});
+    if(!response.ok)throw Error('Could not search nearby places.');
+    const result=await response.json(); if(ticket!==generation)return;
+    if(markers)markers.clearLayers();
+    $('savedSection').hidden=false; $('suggestionTitle').textContent='New matches'; $('historyTitle').textContent='Favorites';
+    for(const [id,items,visited] of [['suggestions',result.matches,false],['savedPlaces',result.saved,false],['history',result.favorites,true]]){
+      const list=$(id);list.replaceChildren();
+      for(const item of items)list.append(card(item.place,visited?null:item,item.distance_miles));
+      if(!items.length)list.append(el('p','None within this distance.','meta'));
+    }
+    if(map){
+      L.marker([lat,lng]).addTo(markers).bindPopup('Destination');
+      const circle=L.circle([lat,lng],{radius:radius*1609.344,color:'#204e40',fillOpacity:.05,weight:1,interactive:false}).addTo(markers);
+      map.fitBounds(circle.getBounds(),{padding:[20,20],maxZoom:15});
+    }
+  }catch(error){if(ticket===generation)$('destinationStatus').textContent=error.message;}
+}
+$('nearby').onclick=()=>{nearbyMode=true;refreshNearby();};
+$('cityMode').onclick=()=>{nearbyMode=false;$('destinationStatus').textContent='';refresh();};
+$('radius').onchange=()=>{if(nearbyMode)refreshNearby();};
+$('geocode').onclick=async()=>{
+  $('destinationStatus').textContent=''; $('addressResults').hidden=true;
+  if(!$('address').value.trim()){$('destinationStatus').textContent='Enter an address.';return;}
+  try{
+    const response=await fetch('/api/places/geocode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('address').value})});
+    const result=await response.json();if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Address lookup unavailable.');
+    addressMatches=result;if(!result.length)throw Error('No matching addresses.');
+    $('addressResults').replaceChildren();$('addressResults').add(new Option('Choose an address',''));
+    result.forEach((item,i)=>$('addressResults').add(new Option(item.label,String(i))));
+    $('addressResults').hidden=false;
+    if(result.length===1){$('addressResults').value='0';setDestination(result[0].lat,result[0].lng);}
+  }catch(error){$('destinationStatus').textContent=error.message;}
+};
+$('addressResults').onchange=()=>{if($('addressResults').value==='')return;const item=addressMatches[Number($('addressResults').value)];if(item)setDestination(item.lat,item.lng);};
+
+init();
+</script></body></html>

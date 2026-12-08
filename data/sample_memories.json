@@ -1,0 +1,14 @@
+[
+  {"id":1,"content":"Recall stores memory records in SQLite so data survives application restarts.","source":"architecture.md"},
+  {"id":2,"content":"TCP provides reliable network transmission using acknowledgments and retransmissions.","source":"networking.md"},
+  {"id":3,"content":"Each memory keeps source provenance and a creation timestamp to trace evidence.","source":"design.md"},
+  {"id":4,"content":"TF-IDF weighs rare terms more heavily and cosine similarity ranks documents by relevance.","source":"retrieval.md"},
+  {"id":5,"content":"Python FastAPI exposes REST endpoints for storing and searching memories.","source":"api.md"},
+  {"id":6,"content":"Solar vehicle telemetry records speed, battery power and lap sensor readings.","source":"telemetry.md"},
+  {"id":7,"content":"Automated regression tests detect failures after changes to application code.","source":"testing.md"},
+  {"id":8,"content":"GitHub Actions runs continuous integration checks on each push and pull request.","source":"ci.md"},
+  {"id":9,"content":"A PostgreSQL database may support a future multi-user deployment with concurrent writes.","source":"roadmap.md"},
+  {"id":10,"content":"Memory compression aims to reduce storage while preserving retrieval accuracy.","source":"research.md"},
+  {"id":11,"content":"An ECG measures electrical activity of the heart through electrodes.","source":"instrumentation.md"},
+  {"id":12,"content":"Parameterized SQL queries keep user input separate from executable database instructions.","source":"security.md"}
+]
